@@ -24,6 +24,7 @@ If not, see <https://www.gnu.org/licenses/>.
 #include "dev_picomem_io.h"   // SetPortType / GetPortType
 #include "dev_audiomix.h"
 #include "dev_adlib.h"
+#include "dev_opllog.h"
 #include "opl.h"
 
 dev_adl_t dev_adlib = {false,0};
@@ -68,6 +69,8 @@ void dev_adlib_update()
 
 bool dev_adlib_ior(uint32_t Addr,uint8_t *Data )
 {
+  if (dev_opllog_active) return false;   // A real card answers
+
   if ((Addr&0x07)==0) 
    {
     *Data = (uint8_t) OPL_Pico_PortRead(OPL_REGISTER_PORT); 
@@ -81,6 +84,11 @@ bool dev_adlib_ior(uint32_t Addr,uint8_t *Data )
 void dev_adlib_iow(uint32_t Addr,uint8_t Data)
 {
   static uint16_t opl_addr;
+
+  if (dev_opllog_active) {               // Listen only
+    dev_opllog_iow(Addr,Data);
+    return;
+  }
 
   switch (Addr&0x07) 
   {
