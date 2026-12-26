@@ -143,6 +143,7 @@ If not, see <https://www.gnu.org/licenses/>.
 #define CMD_MMBOnOff      0x7B  // Mindscape Audio : 0 : Off 1: On default or port
 #define CMD_DSSOnOff      0x7C  // Disney Audio
 #define CMD_MPU_CMD       0x7D  // MPU/General MIDI : 0 : Off 1: On default or port
+#define CMD_OplLog        0x7E  // OPL register logger : arguments in dev_opllog.h
 #define CMD_Audio_Status  0x7F  // Fill audio status buffer at DPRAM[AUDIO_STATUS_OFFS]
 
 // 8x Disk Commands

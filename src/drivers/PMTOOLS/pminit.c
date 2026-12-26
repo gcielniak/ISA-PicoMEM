@@ -59,7 +59,7 @@ typedef struct gus_conf {
 gus_conf_t gusconf;
 
 void banner(void) {
-    printf("PicoMEM Init Rev 1.0.4 by FreddyV, 27/09/2026\n");
+    printf("PicoMEM Init Rev 1.0.4 by FreddyV, 27/09/2026 + OPL Log\n");
 }
 
 void usage()
@@ -77,6 +77,8 @@ void usage()
 //    fprintf(stderr, "    /ste x   - Stereo in One     (0:Off 1:LPT1 2:LPT2)\n");
     fprintf(stderr, "    /mmb x   - Mindscape sound   (0:Off 1:300 or 220,2F0,310,320)\n");
     fprintf(stderr, "    /sb x    - Sound Blaster     (0:Off 1:On) use the BLASTER values\n");
+    fprintf(stderr, "    /opllog x - Log the OPL writes to the SD (0:Stop 1:Start 2:Status)\n");
+    fprintf(stderr, "               1 also uses the BLASTER port. Or give the port: 220,240...\n");
 #if PICOMEM2
     fprintf(stderr, "    /gus x   - Gravis UltraSound (0:Off 1:On) use the ULTRSND values\n");
     fprintf(stderr, "    /mpu x   - MPU/General MIDI  (0:Off 1:330 or 300,320,340,360)\n");
@@ -176,6 +178,41 @@ e = sscanf(argv[++i], "%hx", &option); \
 if (e != 1 || option > 0x3ffu) { \
     usage();  \
     return 4; \
+}
+
+static void opllog(uint16_t arg)
+{
+    uint16_t res;
+    char* blaster;
+
+    printf(" - OPL Log : ");
+    if (arg==1) {       // Use the Sound Blaster port if known
+        blaster = getenv("BLASTER");
+        if (blaster != NULL) {
+            while (*blaster && *blaster!='A' && *blaster!='a') blaster++;
+            if (sscanf(blaster+(*blaster!=0), "%hx", &arg)!=1) arg = 1;
+        }
+    }
+    res = pm_io_cmd(CMD_OplLog,arg);
+    switch (res) {
+        case 0 : printf("Stopped"); break;
+        case 1 : printf("Running"); break;
+        case 2 : printf("Error, can't create the file on the SD\n"); return;
+        case 3 : printf("Error, disable the EMS and PSRAM memory first\n"); return;
+        case 4 : printf("Error, port used by another PicoMEM device\n"); return;
+        case 5 : printf("Error, SD write failure"); break;
+        case 6 : printf("Error, wrong port\n"); return;
+        case 7 : printf("Error, not enough PicoMEM RAM (Disable Wifi/ne2000)\n"); return;
+        default: printf("Error %X, firmware without OPL Log ?\n",res); return;
+    }
+    if (arg>=0x200) printf(", Ports 388 and %x",arg);
+    res = pm_io_cmd(CMD_OplLog,4);
+    if (res) {
+        printf(", File OPLLOG\\OPL%05u.LOG",res);
+        printf("\n   Buffer: %u writes",pm_io_cmd(CMD_OplLog,5));
+        printf(", Lost: %u",pm_io_cmd(CMD_OplLog,3));
+    }
+    printf("\n");
 }
 
 static int configure_sb(void) {
@@ -336,6 +373,13 @@ int main(int argc, char* argv[]) {
 
                 pm_io_cmd(CMD_AdlibOnOff,tmp_uint16);
                } else printf("Use only 0 or 1\n");                           
+        } else if (stricmp(argv[i], "/opllog") == 0) { // OPL register logger
+            if (i + 1 >= argc) {
+                usage();
+                return 255;
+            }
+            process_port_opt(tmp_uint16);
+            opllog(tmp_uint16);
         } else if (stricmp(argv[i], "/j") == 0) {    // Joystick
             if (i + 1 >= argc) {
                 usage();

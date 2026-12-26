@@ -129,6 +129,7 @@ extern void pm_dmadiag();
 #define CMD_MMBOnOff      0x7B  // Mindscape Audio : 0 : Off 1: On default or port
 #define CMD_DSSOnOff      0x7C  // Disney Audio
 #define CMD_MPU_CMD      0x7D  // MPU/General MIDI : 0 : Off 1: On default or port 
+#define CMD_OplLog        0x7E  // OPL register logger (See src/isa_devices/dev_opllog.h)
 
 // 8x Disk Commands
 #define CMD_HDD_Getlist   0x80  // Write the list of hdd images into the Disk memory buffer

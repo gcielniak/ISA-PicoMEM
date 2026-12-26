@@ -136,6 +136,7 @@ If not, see <https://www.gnu.org/licenses/>.
 
 #if USE_AUDIO
 #include "dev_adlib.h"
+#include "dev_opllog.h"
 #include "dev_cms.h"
 #include "dev_tandy.h"
 #include "dev_mindscape.h"
@@ -357,6 +358,7 @@ uint8_t  SD_Freq=20;
 #if USE_AUDIO
 void PM_Adlib_OnOff(uint16_t state)
 {
+ if (dev_opllog_active) return;     // The logger uses the Adlib ports
  if (state)
      {
       PM_INFO(">Adlib On\n");      
@@ -734,6 +736,11 @@ void PM_ExecCMD()
 //PM_INFO("C%X\n",PM_Command);
  g_c0_cmd = PM_Command;
  
+#if USE_AUDIO
+ // The PC is booting: close the log file before the devices are initialized again
+ if (PM_Command==CMD_LoadCfg || PM_Command==CMD_DEV_PreInit || PM_Command==CMD_DEV_Init) dev_opllog_stop();
+#endif
+
  switch(PM_Command)
   {
    case CMD_Reset :         // CMD 0: Clean the Status or Enable/Disable the commands
@@ -1661,6 +1668,13 @@ void PM_ExecCMD()
       PM_Adlib_OnOff(arg);
       PM_CmdDataL=0;
       PM_CmdDataH=0;
+      PM_Status=STAT_READY;
+     break;
+
+   case CMD_OplLog:          // OPL register logger
+      arg=dev_opllog_cmd(((uint16_t)PM_CmdDataH<<8)+(uint16_t)PM_CmdDataL);
+      PM_CmdDataL=(uint8_t) arg;
+      PM_CmdDataH=(uint8_t) (arg>>8);
       PM_Status=STAT_READY;
      break;
 
@@ -3452,6 +3466,10 @@ if (USB_Host_Enabled)
   pm_audio_domix(false);   // Insert Audio Mix during the wait time (Can't use SD)
 #endif // BOARD_WM10||BOARD_PM20||BOARD_PM15
 #endif // USE_AUDIO
+
+#if USE_AUDIO
+  dev_opllog_update();
+#endif
 
 absolute_time_t pm_delay_delta=absolute_time_diff_us(get_absolute_time(), pm_cmd_100msdelay);
 // Portion of the code executed every 100ms for fast update code (Display)
