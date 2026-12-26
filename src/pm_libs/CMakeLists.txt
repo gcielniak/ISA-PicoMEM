@@ -25,7 +25,6 @@ target_sources(pm_libs INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/pm_disk.cpp
     ${CMAKE_CURRENT_LIST_DIR}/pm_cache.cpp
     ${CMAKE_CURRENT_LIST_DIR}/pm_apps.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/pm_bluetooth_scan.c
     ${CMAKE_CURRENT_LIST_DIR}/pm_pccmd.cpp
     ${CMAKE_CURRENT_LIST_DIR}/pm_bios_menu.cpp
     ${CMAKE_CURRENT_LIST_DIR}/pm_watcom/w_bios.cpp
@@ -50,4 +49,11 @@ if(NOT PICOMEM_BOARD STREQUAL "WONDERMCA_10")
     target_sources(pm_libs INTERFACE
         ${CMAKE_CURRENT_LIST_DIR}/inputs/buttons/sp_buttons.c
     )
+endif()
+
+# Bluetooth needs btstack, which only the PicoMEM 2 class boards link
+if (PICOMEM_BOARD STREQUAL "PICOMEM_20" OR PICOMEM_BOARD STREQUAL "PICOMEM_JR")
+target_sources(pm_libs INTERFACE ${CMAKE_CURRENT_LIST_DIR}/pm_bluetooth_scan.c)
+else()
+target_sources(pm_libs INTERFACE ${CMAKE_CURRENT_LIST_DIR}/pm_bluetooth_stub.c)
 endif()

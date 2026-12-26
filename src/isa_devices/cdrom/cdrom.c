@@ -552,7 +552,9 @@ uint8_t cdrom_audio_playmsf(cdrom_t *dev, int m,int s, int f, int M, int S, int 
      * from a partially-updated state. */
     __dmb();
     dev->cd_status = CD_STATUS_PLAYING;
+#if USE_CDROM
     cd_primed = false;   // track end / stop: rest of buffer stays as-is
+#endif
     dev_cdr_enable_mix(true);
     dev_cdrom_mke.delay=0;
     return 1;

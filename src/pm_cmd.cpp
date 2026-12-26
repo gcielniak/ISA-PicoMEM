@@ -2221,7 +2221,7 @@ watchdog_enable(8000, true);
         }
 
 
-#else
+#elif 0  // sbdsp internals are no longer visible here
      PM_INFO("DMA Test (Virtual DMA)\n");
 
      uint16_t trlen;

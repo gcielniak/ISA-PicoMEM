@@ -285,7 +285,7 @@ cdrom_image_open(cdrom_t *dev, const char *fn)
     dev->seek_pos       = 0;
     dev->cd_buflen      = 0;
     dev->cdrom_capacity = image_get_capacity(dev);
-    cdrom_image_log("CD-ROM capacity: %i sectors (%" PRIi64 " bytes)\n", dev->cdrom_capacity, ((uint64_t) dev->cdrom_capacity) << 11ULL);
+    cdrom_image_log("CD-ROM capacity: %i sectors (%llu bytes)\n", dev->cdrom_capacity, ((unsigned long long) dev->cdrom_capacity) << 11ULL);
 
     for (int i = 0; i < img->tracks_num; i++) {
         printf("[CDR] Track %i: file=%s, start=%" PRIu32 ", attr=%i, form=%i, mode2=%i, sector_size=%i, length=%" PRIu32 "\n",

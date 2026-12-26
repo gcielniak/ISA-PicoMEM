@@ -17,6 +17,8 @@ target_sources(qwiic INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/pm_display.c      #OLED Display code
     ${CMAKE_CURRENT_LIST_DIR}/pm_menu.c         #Menu system for OLED display
     )
+else()
+target_sources(qwiic INTERFACE ${CMAKE_CURRENT_LIST_DIR}/pm_display_stub.c)
 endif()    
 
 

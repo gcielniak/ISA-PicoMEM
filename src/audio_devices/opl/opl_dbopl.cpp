@@ -1,6 +1,7 @@
 // DOSBox OPL core adaptation for PicoGUS
 // mostly just copied from opl_ymfm.cpp
 
+#include "pm_sat16.h"
 #include "opl.h"
 #include "hardware/sync.h"
 #include "hardware/timer.h"
@@ -162,7 +163,7 @@ void OPL_Pico_stereo16(int16_t  *buffer, uint32_t nsamples)
     {
       int32_t sum = (int32_t)buffer[i] + b[i];
       int32_t sat;
-      asm("ssat %0, #16, %1" : "=r"(sat) : "r"(sum));
+      sat = pm_sat16(sum);
       buffer[i] = (int16_t)sat;
     }
 }

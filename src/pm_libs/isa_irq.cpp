@@ -87,7 +87,6 @@ void isa_irq_init()
  isa_irq_init_pmirq_pin();
 #else
 // Lower the PicoMEM IRQ
- ISA_PM_IRQ_PIN=PIN_PM_IRQ;
  critical_section_enter_blocking(&pm_irq_crit);
  PM_IRQ_raised=false;
  gpio_put(PIN_PM_IRQ,1); // There is an inverter, 0 is Up
