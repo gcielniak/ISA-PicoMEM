@@ -14,11 +14,15 @@
 #include <stdlib.h>		/* with POSIX API */
 
 
+/* PicoMEM: the Pico SDK malloc() stops the firmware (panic) when out of memory. FatFs handles
+/  a NULL pointer: f_mkdir() asks for up to 32KB, then tries smaller sizes. So, use the original one. */
+extern void* __real_malloc (size_t size);
+
 void* ff_memalloc (	/* Returns pointer to the allocated memory block (null if not enough core) */
 	UINT msize		/* Number of bytes to allocate */
 )
 {
-	return malloc((size_t)msize);	/* Allocate a new memory block */
+	return __real_malloc((size_t)msize);	/* Allocate a new memory block */
 }
 
 
