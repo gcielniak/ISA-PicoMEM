@@ -21,6 +21,15 @@ Files are `OPLLOG\OPL00001.LOG`, `OPL00002.LOG`... on the MicroSD.
 - The data is saved at least every 2 seconds. After a power cut, the file is valid but has no end record.
 - Rebooting the PC closes the file.
 
+## Convert to VGM
+
+`tools/opllog2vgm.py` runs on the PC, with Python 3 and no other package:
+
+`python opllog2vgm.py OPL00001.LOG` makes `OPL00001.vgm`. With `-o name.vgz` the file is compressed.
+
+OPL2 or OPL3 is detected from the log. The silence before the first note is removed, except with `--keep-silence`.
+The first Sound Blaster Pro (2 x OPL2) is not supported.
+
 ## File format, version 1
 
 All the numbers are little-endian. A 32 byte header is followed by 8 byte records.
