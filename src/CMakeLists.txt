@@ -147,6 +147,9 @@ endif()
 if (PICOMEM_BOARD STREQUAL "PICOMEM")
       add_compile_definitions(
         BOARD_PM=1
+# PicoMEM 1 clocks the RP2040 at 280 MHz. The SDK default divider of 2 runs the
+# Wifi chip bus too fast. 3 is the value found in the official 12_1_26 firmware.
+        CYW43_PIO_CLOCK_DIV_INT=3
       )
 endif()      
 if (PICOMEM_BOARD STREQUAL "PICOMEM_LP")

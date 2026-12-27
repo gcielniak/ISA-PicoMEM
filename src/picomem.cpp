@@ -465,7 +465,11 @@ vreg_set_voltage(CPU_VOLTAGE);
 busy_wait_ms(10);
 set_sys_clock_khz(PM_SYS_CLK*1000, true);
 #else
+#if BOARD_PM
+vreg_set_voltage(VREG_VOLTAGE_1_20);   // PicoMEM 1: same core voltage as the official 12_1_26 firmware
+#else
 vreg_set_voltage(VREG_VOLTAGE_1_15);
+#endif
 set_sys_clock_khz(PM_SYS_CLK*1000, true);
 #endif
 
