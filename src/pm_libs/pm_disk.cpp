@@ -452,9 +452,10 @@ uint8_t pm_mounthddimage(char *diskfilename, uint8_t hddnumber)
 
    if (FR_OK == fr)
      {
-      uint16_t c,h,s;
-      f_gets(buf, 16, &chs);
-      if (sscanf(buf,"%d,%d,%d",&c,&h,&s)==3)
+      unsigned int c,h,s;   // Must be 32 bits: with uint16_t, sscanf does unaligned writes and the Cortex-M0+ hangs
+      bool line_ok=(f_gets(buf, 16, &chs)!=NULL);
+      f_close(&chs);
+      if (line_ok && (sscanf(buf,"%u,%u,%u",&c,&h,&s)==3))
          {
            PM_INFO("[DSK][HDD] c%d h%d s%d\n",c,h,s);
           if ((c>0)&&(c<64)&&(s>0)&&(s<=512)&&(h>0)&&(h<17))
