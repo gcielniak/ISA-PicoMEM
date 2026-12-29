@@ -19,6 +19,7 @@ target_sources(isa_devices INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/dev_sbdsp.cpp
     ${CMAKE_CURRENT_LIST_DIR}/dev_opllog.cpp
     ${CMAKE_CURRENT_LIST_DIR}/dev_opllog_file.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/dev_opllog_vgm.cpp
     ${CMAKE_CURRENT_LIST_DIR}/dev_adlib.cpp    
     ${CMAKE_CURRENT_LIST_DIR}/dev_cms.cpp     
     ${CMAKE_CURRENT_LIST_DIR}/dev_tandy.cpp     
