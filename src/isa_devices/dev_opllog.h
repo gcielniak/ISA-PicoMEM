@@ -2,7 +2,7 @@
 /* OPL register logger: records the OPL writes seen on the ISA bus to the SD card.
    The PicoMEM only listens, a real OPL card must answer the port reads.
    dev_opllog.cpp      : Capture to a RAM buffer
-   dev_opllog_file.cpp : Log file and commands. The file format is described in OPLLOG.md */
+   dev_opllog_file.cpp : Log file and commands. OPLLOG.md has the link to the file format */
 #include <stdint.h>
 #include <stdbool.h>
 
