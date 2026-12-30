@@ -1,5 +1,5 @@
 /* VGM output of the OPL register logger. See dev_opllog.h and OPLLOG.md
-   Gives the same music data as tools/opllog2vgm.py:
+   Gives the same music data as opllog2vgm.py (github.com/gcielniak/opllogger):
    - The writes before the first note are at time 0, to not have a silence at the start
    - The timer registers are removed */
 
