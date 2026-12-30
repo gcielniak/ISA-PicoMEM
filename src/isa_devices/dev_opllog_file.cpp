@@ -286,6 +286,7 @@ void dev_opllog_stop()
 void dev_opllog_update()
 {
   if (!dev_opllog_active) return;
+  dev_opllog_play();       // Also here, to start the mixing again after a silence
 
   // Wait to have enough for a full buffer, except if the last sync is too old
   bool do_sync=(time_us_32()-sync_time)>=SYNC_US;

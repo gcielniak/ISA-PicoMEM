@@ -113,6 +113,8 @@ static void play_word(uint32_t w)
   // With an OPL2, the Sound Blaster ports +0 to +3 are the CMS chips and there is no bank 1
   else if (!play_opl3 && (((w>>17) & 3)==1 || (reg & 0x100))) return;
   OPL_Pico_WriteRegister(reg,w & 0xFF);
+  dev_adlib.delay=0;            // The main loop stops the mixing 4s after the last write
+  dev_adlib_enable_mix();
 }
 
 void dev_opllog_play()
@@ -152,6 +154,7 @@ bool dev_opllog_capture_start(uint16_t port, uint32_t *buffer, uint32_t size, bo
       OPL_Pico_WriteRegister(reg,0);
     }
     OPL_Pico_WriteRegister(0x105,0);
+    dev_adlib.delay=0;
     dev_adlib_enable_mix();
   }
   start_time=last_time=time_us_64();
