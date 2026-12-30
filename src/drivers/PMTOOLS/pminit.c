@@ -80,6 +80,7 @@ void usage()
     fprintf(stderr, "    /opllog x - Log the OPL writes to the SD (0:Stop 1:Start 2:Status)\n");
     fprintf(stderr, "               1 also uses the BLASTER port. Or give the port: 220,240...\n");
     fprintf(stderr, "    /oplvgm x - Same as /opllog, but writes a VGM music file\n");
+    fprintf(stderr, "    /oplsound x - Play what is logged, on the PicoMEM audio output (0:Off 1:On)\n");
 #if PICOMEM2
     fprintf(stderr, "    /gus x   - Gravis UltraSound (0:Off 1:On) use the ULTRSND values\n");
     fprintf(stderr, "    /mpu x   - MPU/General MIDI  (0:Off 1:330 or 300,320,340,360)\n");
@@ -217,7 +218,19 @@ static void opllog(uint16_t arg, uint16_t vgm)
         printf("\n   Buffer: %u writes",pm_io_cmd(CMD_OplLog,5));
         printf(", Lost: %u",pm_io_cmd(CMD_OplLog,3));
     }
+    if (res && pm_io_cmd(CMD_OplLog,9)==1) printf(", Sound on");
     printf("\n");
+}
+
+static void oplsound(uint16_t arg)
+{
+    printf(" - OPL Log sound : ");
+    switch (pm_io_cmd(CMD_OplLog,arg ? 8 : 7)) {
+        case 0 : printf("Off\n"); break;
+        case 1 : printf("On, from the next /opllog or /oplvgm\n"); break;
+        case 8 : printf("Error, enable the audio output in the PicoMEM setup first\n"); break;
+        default: printf("Error, firmware without OPL Log sound\n");
+    }
 }
 
 static int configure_sb(void) {
@@ -388,6 +401,9 @@ int main(int argc, char* argv[]) {
         } else if (stricmp(argv[i], "/oplvgm") == 0) { // OPL register logger, VGM file
             process_port_opt(tmp_uint16);
             opllog(tmp_uint16,OPLLOG_VGM);
+        } else if (stricmp(argv[i], "/oplsound") == 0) { // Play what is logged
+            process_port_opt(tmp_uint16);
+            oplsound(tmp_uint16);
         } else if (stricmp(argv[i], "/j") == 0) {    // Joystick
             if (i + 1 >= argc) {
                 usage();

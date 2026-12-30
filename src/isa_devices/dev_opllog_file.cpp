@@ -11,6 +11,7 @@
 #include "pm_defines.h"
 #include "pmdev.h"
 #include "dev_memory.h"
+#include "dev_audiomix.h"
 #include "dev_opllog.h"
 #include "dev_opllog_vgm.h"
 
@@ -49,6 +50,7 @@ static uint8_t      *out;           // Data to write. Followed by the capture bu
 static uint32_t      out_nb;        // Number of bytes in "out"
 static uint32_t      out_saved;     // Number of bytes of "out" already on the SD
 static bool          vgm;           // Write a VGM file and not a log
+static bool          sound;         // Play what is logged
 static uint32_t      buffer_size;   // Capture buffer, in 32 bit words
 static uint32_t      time_high;
 static uint32_t      sync_time;
@@ -250,7 +252,7 @@ static uint8_t start(uint16_t sb_port, bool to_vgm)
   if (PM_EnableSD() && create_file(sb_port)) {
     time_high=0;
     sync_time=time_us_32();
-    if (dev_opllog_capture_start(sb_port,(uint32_t *) &out[OUT_SIZE],buffer_size)) {
+    if (dev_opllog_capture_start(sb_port,(uint32_t *) &out[OUT_SIZE],buffer_size,sound && dev_audiomix_isactive())) {
       res=OPLLOG_RUNNING;
     } else {
       f_close(&log_file);
@@ -320,6 +322,14 @@ uint16_t dev_opllog_cmd(uint16_t arg)
     case OPLLOG_ARG_FILENB : return file_nb;
     case OPLLOG_ARG_BUFFER : return (uint16_t) buffer_size;
     case OPLLOG_ARG_FORMAT : return vgm ? 1 : 0;
+    case OPLLOG_ARG_MUTE   : sound=false;
+                             dev_opllog_mute();
+                             return 0;
+    case OPLLOG_ARG_SOUND  : if (!dev_audiomix_isactive()) return OPLLOG_ERR_AUDIO;
+                             dev_opllog_sound_init();
+                             sound=true;
+                             return 1;
+    case OPLLOG_ARG_PLAYING: return dev_opllog_playing() ? 1 : 0;
     default :
          if (arg<0x210 || arg>0x280 || (arg&0x0F)) return OPLLOG_ERR_ARG;
          log_status=start(arg,to_vgm);

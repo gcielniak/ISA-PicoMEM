@@ -16,6 +16,7 @@
 
 #include "opl.h"
 #include "../isa_devices/dev_cdrom_mke.h"
+#include "../isa_devices/dev_opllog.h"
 #include "../isa_devices/cdrom/cdrom.h"
 
 #define A_DEBUG_PIN 0
@@ -137,6 +138,7 @@ for (int i=0;i<4;i++)   // Try to mix 4 Buffers before giving some time for the 
          if (dev_audiomix.dev_active & AD_ADLIB) {
             // Fill int32_t *buffer as int32 for 2x16Bit stereo
             oplperf_start();
+            dev_opllog_play();   // Only when the OPL logger plays what it logs
             OPL_Pico_stereo16((int16_t*) buffer,PM_SAMPLES_PER_BUFFER); // interleave, 16Bit
             oplperf_end();
             }  // Adlib

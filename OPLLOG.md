@@ -3,6 +3,7 @@
 Records the OPL2/OPL3 register writes made by a DOS program, with their time, to a file on the PicoMEM MicroSD.
 The PicoMEM only listens to the ISA bus: a real AdLib / Sound Blaster card must be present, and it is the one that answers and plays.
 (The PicoMEM AdLib emulation is switched off while logging, then restored.)
+With `/oplsound 1`, the PicoMEM also plays what it logs on its own audio output.
 
 ## Use from DOS
 
@@ -13,6 +14,7 @@ The PicoMEM only listens to the ISA bus: a real AdLib / Sound Blaster card must 
 | `PMINIT /opllog 2` | Status: file name, buffer size and number of lost writes |
 | `PMINIT /opllog 0` | Stop and close the file |
 | `PMINIT /oplvgm 1` | Start, and write a VGM music file instead of a log. A port can be given as with `/opllog` |
+| `PMINIT /oplsound 1` | Play what is logged, from the next start. `0` switches the sound off, also during a log |
 
 Start the log before the program, so that the instrument setup is logged as well.
 Files are `OPLLOG\OPL00001.LOG`, `OPL00002.LOG`... on the MicroSD. VGM files have the same numbering: `OPL00003.VGM`...
@@ -21,6 +23,14 @@ Files are `OPLLOG\OPL00001.LOG`, `OPL00002.LOG`... on the MicroSD. VGM files hav
 - The capture buffer holds 4096 writes, or less if the RAM is used by other functions (mainly Wifi / ne2000).
 - The data is saved at least every 2 seconds. After a power cut, the file is valid but has no end record.
 - Rebooting the PC closes the file.
+
+## Sound while logging
+
+- The audio output must be enabled in the PicoMEM setup. PicoMEM 1.x boards without a DAC need a PCM5102 I2S module.
+- Use `/oplsound 1` before starting the log. The setting is kept until the PicoMEM is powered off.
+- The PicoMEM still never answers the port reads, so a real card is needed with the sound as well.
+- The sound comes from the captured writes, a few ms later. The capture and its times are the same with and without sound.
+- The sound can crackle when the MicroSD is slow. This does not change the log.
 
 ## Log or VGM ?
 
