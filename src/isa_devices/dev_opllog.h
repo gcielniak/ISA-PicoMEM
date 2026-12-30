@@ -2,7 +2,8 @@
 /* OPL register logger: records the OPL writes seen on the ISA bus to the SD card.
    The PicoMEM only listens, a real OPL card must answer the port reads.
    dev_opllog.cpp      : Capture to a RAM buffer
-   dev_opllog_file.cpp : Log file and commands. OPLLOG.md has the link to the file format */
+   dev_opllog_file.cpp : Log file and commands. OPLLOG.md has the link to the file format
+   dev_opllog_vgm.cpp  : Content of the VGM files */
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -14,6 +15,8 @@
 #define OPLLOG_ARG_LOST    3      // Return the number of lost writes (65535 max)
 #define OPLLOG_ARG_FILENB  4      // Return the number of the last log file
 #define OPLLOG_ARG_BUFFER  5      // Return the buffer size, in number of writes
+#define OPLLOG_ARG_FORMAT  6      // Return the type of the last file: 0: .LOG, 1: .VGM
+#define OPLLOG_ARG_VGM     0x8000 // Add to a start command: write a VGM file and not a log
 
 // Status, returned by the commands
 #define OPLLOG_STOPPED     0

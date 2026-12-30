@@ -12,8 +12,10 @@
 #include "pmdev.h"
 #include "dev_memory.h"
 #include "dev_opllog.h"
+#include "dev_opllog_vgm.h"
 
-#define OUT_RECORDS 256u            // 2KB : 4 sectors per SD write
+#define OUT_RECORDS 256u
+#define OUT_SIZE    2048u           // 4 sectors per SD write
 #define SYNC_US     2000000u        // Maximum time before the data is safe on the SD
 #define RING_MAX    4096u           // Capture buffer, in 32 bit words
 #define RING_MIN    1024u
@@ -40,12 +42,13 @@ typedef struct {
   uint8_t  reserved[8];
 } opllog_hdr_t;
 
-static_assert(sizeof(opllog_rec_t)==8 && sizeof(opllog_hdr_t)==32, "log file format");
+static_assert(sizeof(opllog_rec_t)==8 && sizeof(opllog_hdr_t)==32 && OUT_RECORDS*8==OUT_SIZE, "log file format");
 
 static FIL           log_file;
-static opllog_rec_t *out;           // Records to write. Followed by the capture buffer
-static uint32_t      out_nb;
-static uint32_t      out_saved;     // Number of records of "out" already on the SD
+static uint8_t      *out;           // Data to write. Followed by the capture buffer, then the VGM registers
+static uint32_t      out_nb;        // Number of bytes in "out"
+static uint32_t      out_saved;     // Number of bytes of "out" already on the SD
+static bool          vgm;           // Write a VGM file and not a log
 static uint32_t      buffer_size;   // Capture buffer, in 32 bit words
 static uint32_t      time_high;
 static uint32_t      sync_time;
@@ -59,7 +62,7 @@ extern "C" void *__real_malloc(size_t size);
 static bool alloc_buffers()
 {
   for (buffer_size=RING_MAX; buffer_size>=RING_MIN; buffer_size/=2) {
-    out=(opllog_rec_t *) __real_malloc(OUT_RECORDS*sizeof(opllog_rec_t)+buffer_size*sizeof(uint32_t));
+    out=(uint8_t *) __real_malloc(OUT_SIZE+buffer_size*sizeof(uint32_t)+(vgm ? VGM_REGS : 0));
     if (!out) continue;
     void *reserve=__real_malloc(RAM_RESERVE);
     if (reserve) { free(reserve); return true; }
@@ -76,16 +79,16 @@ static void free_buffers()
   out=NULL;
 }
 
-// Write the records that are not yet on the SD. A partly filled buffer is written again
+// Write the data that is not yet on the SD. A partly filled buffer is written again
 // when complete, so that the file position always stays aligned on the buffer size.
 static bool write_out()
 {
   UINT bw;
-  UINT size=out_nb*sizeof(opllog_rec_t);
+  UINT size=out_nb;
 
   if (out_nb==out_saved) return f_sync(&log_file)==FR_OK;
   if (f_write(&log_file,out,size,&bw)!=FR_OK || bw!=size) return false;
-  if (out_nb==OUT_RECORDS) {
+  if (out_nb==OUT_SIZE) {
     out_nb=0;
     out_saved=0;
     return true;
@@ -93,6 +96,52 @@ static bool write_out()
   out_saved=out_nb;
   if (f_sync(&log_file)!=FR_OK) return false;
   return f_lseek(&log_file,f_tell(&log_file)-size)==FR_OK;
+}
+
+bool opllog_put(const void *data, uint32_t size)
+{
+  const uint8_t *src=(const uint8_t *) data;
+  while (size--) {
+    out[out_nb++]=*src++;
+    if (out_nb==OUT_SIZE && !write_out()) return false;
+  }
+  return true;
+}
+
+// The VGM header has the length of the file, so it is written again each time
+static bool write_vgm_header(uint32_t file_size)
+{
+  UINT bw;
+  uint8_t header[VGM_HEADER_SIZE];
+  FSIZE_t pos=f_tell(&log_file);
+
+  vgm_header(header,file_size);
+  if (pos==0) memcpy(out,header,VGM_HEADER_SIZE);    // Still in the buffer
+  return f_lseek(&log_file,0)==FR_OK
+      && f_write(&log_file,header,VGM_HEADER_SIZE,&bw)==FR_OK && bw==VGM_HEADER_SIZE
+      && f_lseek(&log_file,pos)==FR_OK;
+}
+
+// Save a complete VGM file, that can be played after a power cut. The logging then continues
+// from the same position, over the end command.
+static bool save_vgm()
+{
+  UINT bw;
+  FSIZE_t pos=f_tell(&log_file);
+
+  if (out_saved && out_nb==out_saved) return true;   // Nothing new
+  out[out_nb]=VGM_CMD_END;                           // "out" is never full here
+  if (f_write(&log_file,out,out_nb+1,&bw)!=FR_OK || bw!=out_nb+1) return false;
+  if (f_lseek(&log_file,pos)!=FR_OK) return false;
+  out_saved=out_nb;
+  return write_vgm_header((uint32_t) pos+out_nb+1) && f_sync(&log_file)==FR_OK;
+}
+
+static bool end_vgm()
+{
+  if (!vgm_end((uint32_t) f_tell(&log_file)+out_nb,lost_total)) return false;
+  uint32_t size=(uint32_t) f_tell(&log_file)+out_nb;
+  return write_out() && write_vgm_header(size);
 }
 
 static bool add_record(uint64_t time, uint8_t type, uint8_t d0, uint8_t d1, uint8_t d2)
@@ -103,18 +152,14 @@ static bool add_record(uint64_t time, uint8_t type, uint8_t d0, uint8_t d1, uint
     time_high=high;
     if (!add_record(time,REC_TIMEHIGH,(uint8_t) high,(uint8_t) (high>>8),(uint8_t) (high>>16))) return false;
   }
-  opllog_rec_t *r=&out[out_nb++];
-  r->time_us=(uint32_t) time;
-  r->data[0]=d0;
-  r->data[1]=d1;
-  r->data[2]=d2;
-  r->type=type;
-  return (out_nb<OUT_RECORDS) || write_out();
+  opllog_rec_t r={(uint32_t) time,{d0,d1,d2},type};
+  return opllog_put(&r,sizeof(r));
 }
 
 static bool add_lost(uint64_t time, uint32_t nb)
 {
   lost_total+=nb;
+  if (vgm) return true;                              // Written at the end of the file
   if (nb>0xFFFFFF) nb=0xFFFFFF;
   return add_record(time,REC_LOST,(uint8_t) nb,(uint8_t) (nb>>8),(uint8_t) (nb>>16));
 }
@@ -125,19 +170,20 @@ static bool drain(uint32_t max)
   opl_event_t ev;
   while (max-- && dev_opllog_read(&ev)) {
     bool ok=ev.lost ? add_lost(ev.time_us,ev.lost)
+          : vgm     ? vgm_event(&ev)
                     : add_record(ev.time_us,ev.source,(uint8_t) ev.reg,(uint8_t) (ev.reg>>8),ev.value);
     if (!ok) return false;
   }
   return true;
 }
 
-// Return the N of a OPLN.LOG file name, or 0
+// Return the N of a OPLN.LOG or OPLN.VGM file name, or 0
 static uint32_t file_number(const char *name)
 {
   uint32_t nb=0;
   if (strncasecmp(name,"OPL",3)) return 0;
   for (name+=3; *name>='0' && *name<='9' && nb<100000; name++) nb=nb*10+(*name-'0');
-  return strcasecmp(name,".LOG") ? 0 : nb;
+  return (strcasecmp(name,".LOG") && strcasecmp(name,".VGM")) ? 0 : nb;
 }
 
 static bool create_file(uint16_t sb_port)
@@ -159,8 +205,17 @@ static bool create_file(uint16_t sb_port)
   if (fr!=FR_OK || last>=65535) return false;
 
   file_nb=(uint16_t) (last+1);
-  sprintf(name,"0:/OPLLOG/OPL%05u.LOG",(unsigned) file_nb);
+  sprintf(name,"0:/OPLLOG/OPL%05u.%s",(unsigned) file_nb,vgm ? "VGM" : "LOG");
   if (f_open(&log_file,name,FA_WRITE|FA_CREATE_NEW)!=FR_OK) return false;
+
+  out_saved=0;
+  if (vgm) {
+    vgm_start(&out[OUT_SIZE+buffer_size*sizeof(uint32_t)]);
+    out_nb=VGM_HEADER_SIZE;
+    if (save_vgm()) return true;
+    f_close(&log_file);
+    return false;
+  }
 
   opllog_hdr_t *hdr=(opllog_hdr_t *) out;      // The header takes the place of the first 4 records
   memset(hdr,0,sizeof(*hdr));
@@ -171,16 +226,16 @@ static bool create_file(uint16_t sb_port)
   hdr->sb_port=sb_port;
   hdr->tick_hz=1000000;
   hdr->fat_time=get_fattime();
-  out_nb=sizeof(opllog_hdr_t)/sizeof(opllog_rec_t);
-  out_saved=0;
+  out_nb=sizeof(opllog_hdr_t);
   if (write_out()) return true;
   f_close(&log_file);
   return false;
 }
 
-static uint8_t start(uint16_t sb_port)
+static uint8_t start(uint16_t sb_port, bool to_vgm)
 {
   if (dev_opllog_active) return OPLLOG_RUNNING;
+  vgm=to_vgm;
   lost_total=0;
 
 #if USE_SPI_PSRAM
@@ -195,7 +250,7 @@ static uint8_t start(uint16_t sb_port)
   if (PM_EnableSD() && create_file(sb_port)) {
     time_high=0;
     sync_time=time_us_32();
-    if (dev_opllog_capture_start(sb_port,(uint32_t *) &out[OUT_RECORDS],buffer_size)) {
+    if (dev_opllog_capture_start(sb_port,(uint32_t *) &out[OUT_SIZE],buffer_size)) {
       res=OPLLOG_RUNNING;
     } else {
       f_close(&log_file);
@@ -218,7 +273,7 @@ void dev_opllog_stop()
   bool ok=drain(UINT32_MAX);
   uint32_t lost=dev_opllog_lost_pending();      // Lost after the last logged write
   if (ok && lost) ok=add_lost(end_time,lost);
-  if (ok) ok=add_record(end_time,REC_END,0,0,0) && write_out();
+  if (ok) ok=vgm ? end_vgm() : (add_record(end_time,REC_END,0,0,0) && write_out());
   if (f_close(&log_file)!=FR_OK) ok=false;
   PM_PICO_EnablePSRAM();
   free_buffers();
@@ -237,7 +292,7 @@ void dev_opllog_update()
   PM_EnableSD();
   bool ok=drain(OUT_RECORDS);
   if (ok && do_sync) {
-    ok=write_out();
+    ok=vgm ? save_vgm() : write_out();
     sync_time=time_us_32();
   }
   if (!ok) {
@@ -252,18 +307,22 @@ void dev_opllog_update()
 
 uint16_t dev_opllog_cmd(uint16_t arg)
 {
+  bool to_vgm=(arg & OPLLOG_ARG_VGM)!=0;
+  arg&=~OPLLOG_ARG_VGM;
+  if (to_vgm && arg!=OPLLOG_ARG_START && arg<0x210) return OPLLOG_ERR_ARG;
   switch (arg) {
     case OPLLOG_ARG_STOP   : dev_opllog_stop();
                              break;
-    case OPLLOG_ARG_START  : log_status=start(0);
+    case OPLLOG_ARG_START  : log_status=start(0,to_vgm);
                              break;
     case OPLLOG_ARG_STATUS : break;
     case OPLLOG_ARG_LOST   : return lost_total>0xFFFF ? 0xFFFF : (uint16_t) lost_total;
     case OPLLOG_ARG_FILENB : return file_nb;
     case OPLLOG_ARG_BUFFER : return (uint16_t) buffer_size;
+    case OPLLOG_ARG_FORMAT : return vgm ? 1 : 0;
     default :
          if (arg<0x210 || arg>0x280 || (arg&0x0F)) return OPLLOG_ERR_ARG;
-         log_status=start(arg);
+         log_status=start(arg,to_vgm);
   }
   return log_status;
 }

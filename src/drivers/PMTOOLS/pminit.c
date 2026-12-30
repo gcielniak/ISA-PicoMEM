@@ -79,6 +79,7 @@ void usage()
     fprintf(stderr, "    /sb x    - Sound Blaster     (0:Off 1:On) use the BLASTER values\n");
     fprintf(stderr, "    /opllog x - Log the OPL writes to the SD (0:Stop 1:Start 2:Status)\n");
     fprintf(stderr, "               1 also uses the BLASTER port. Or give the port: 220,240...\n");
+    fprintf(stderr, "    /oplvgm x - Same as /opllog, but writes a VGM music file\n");
 #if PICOMEM2
     fprintf(stderr, "    /gus x   - Gravis UltraSound (0:Off 1:On) use the ULTRSND values\n");
     fprintf(stderr, "    /mpu x   - MPU/General MIDI  (0:Off 1:330 or 300,320,340,360)\n");
@@ -180,7 +181,9 @@ if (e != 1 || option > 0x3ffu) { \
     return 4; \
 }
 
-static void opllog(uint16_t arg)
+#define OPLLOG_VGM 0x8000       // Added to the start commands to write a VGM file
+
+static void opllog(uint16_t arg, uint16_t vgm)
 {
     uint16_t res;
     char* blaster;
@@ -193,7 +196,8 @@ static void opllog(uint16_t arg)
             if (sscanf(blaster+(*blaster!=0), "%hx", &arg)!=1) arg = 1;
         }
     }
-    res = pm_io_cmd(CMD_OplLog,arg);
+    if (arg==0 || arg==2) vgm = 0;      // Stop and status are the same for both
+    res = pm_io_cmd(CMD_OplLog,arg|vgm);
     switch (res) {
         case 0 : printf("Stopped"); break;
         case 1 : printf("Running"); break;
@@ -201,14 +205,15 @@ static void opllog(uint16_t arg)
         case 3 : printf("Error, disable the EMS and PSRAM memory first\n"); return;
         case 4 : printf("Error, port used by another PicoMEM device\n"); return;
         case 5 : printf("Error, SD write failure"); break;
-        case 6 : printf("Error, wrong port\n"); return;
+        case 6 : printf(vgm ? "Error, wrong port or firmware without VGM\n" : "Error, wrong port\n"); return;
         case 7 : printf("Error, not enough PicoMEM RAM (Disable Wifi/ne2000)\n"); return;
         default: printf("Error %X, firmware without OPL Log ?\n",res); return;
     }
     if (arg>=0x200) printf(", Ports 388 and %x",arg);
     res = pm_io_cmd(CMD_OplLog,4);
     if (res) {
-        printf(", File OPLLOG\\OPL%05u.LOG",res);
+        // An older firmware returns an error code (6) for the file type
+        printf(", File OPLLOG\\OPL%05u.%s",res,pm_io_cmd(CMD_OplLog,6)==1 ? "VGM" : "LOG");
         printf("\n   Buffer: %u writes",pm_io_cmd(CMD_OplLog,5));
         printf(", Lost: %u",pm_io_cmd(CMD_OplLog,3));
     }
@@ -379,7 +384,10 @@ int main(int argc, char* argv[]) {
                 return 255;
             }
             process_port_opt(tmp_uint16);
-            opllog(tmp_uint16);
+            opllog(tmp_uint16,0);
+        } else if (stricmp(argv[i], "/oplvgm") == 0) { // OPL register logger, VGM file
+            process_port_opt(tmp_uint16);
+            opllog(tmp_uint16,OPLLOG_VGM);
         } else if (stricmp(argv[i], "/j") == 0) {    // Joystick
             if (i + 1 >= argc) {
                 usage();
