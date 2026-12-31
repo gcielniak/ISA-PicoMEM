@@ -85,6 +85,7 @@ volatile uint8_t PM_DP_RAM[8*1024];    // Disk I/O Buffer, to map in the ROM RAM
 #endif // USE_RTC
 #if USE_AUDIO
 #include "dev_adlib.h"
+#include "dev_opllog.h"
 #include "dev_cms.h"
 #include "dev_tandy.h"
 #include "dev_mindscape.h"

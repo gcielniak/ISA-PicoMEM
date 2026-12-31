@@ -207,6 +207,9 @@ ISA_Do_IO:  // Goto, from the assembly code
         case DEV_ADLIB :
            dev_adlib_iow(ISA_IO_Addr,ISAIOW_Data);
           break;
+        case DEV_OPLLOG :         // Listen only: no IOR, a real card answers
+           dev_opllog_iow(ISA_IO_Addr,ISAIOW_Data);
+          break;
         case DEV_CMS :
            dev_cms_iow(ISA_IO_Addr,ISAIOW_Data);
           break;

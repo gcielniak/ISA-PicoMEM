@@ -358,7 +358,6 @@ uint8_t  SD_Freq=20;
 #if USE_AUDIO
 void PM_Adlib_OnOff(uint16_t state)
 {
- if (dev_opllog_active) return;     // The logger uses the Adlib ports
  if (state)
      {
       PM_INFO(">Adlib On\n");      

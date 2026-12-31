@@ -43,9 +43,11 @@ If not, see <https://www.gnu.org/licenses/>.
 #define DEV_MCA_DMA   20			// MCA DMA data port
 #define DEV_MCA_TST   21			// Test port block for iostress (0x300-0x307)
 #define DEV_SERMOUSE  22			// Serial-mouse UART (COM2 0x2F8/IRQ3) -- Windows/DOS mouse
-#define DEV_TOTAL  	  23  			// Total number of devices
+#define DEV_OPLLOG    23			// OPL register logger
+#define DEV_TOTAL  	  24  			// Total number of devices
 #else
-#define DEV_TOTAL  18  // Total number of devices
+#define DEV_OPLLOG 18  // OPL register logger
+#define DEV_TOTAL  19  // Total number of devices
 #endif
 
 
